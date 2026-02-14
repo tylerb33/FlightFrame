@@ -3,8 +3,9 @@ require('dotenv').config();
 module.exports = {
   port: process.env.PORT || 3000,
   opensky: {
-    username: process.env.OPENSKY_USERNAME || null,
-    password: process.env.OPENSKY_PASSWORD || null,
+    clientId: process.env.OPENSKY_CLIENT_ID || null,
+    clientSecret: process.env.OPENSKY_CLIENT_SECRET || null,
+    tokenUrl: 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token',
     baseUrl: 'https://opensky-network.org/api',
   },
   redis: {

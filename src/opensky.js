@@ -1,6 +1,39 @@
 const axios = require('axios');
 const config = require('./config');
 
+// --- OAuth2 token cache ---
+let cachedToken = null;
+let tokenExpiresAt = 0;
+
+/**
+ * Get an OAuth2 access token using client credentials flow.
+ * Caches the token and refreshes 60s before expiry.
+ */
+async function getAccessToken() {
+  const { clientId, clientSecret, tokenUrl } = config.opensky;
+
+  if (!clientId || !clientSecret) return null;
+
+  if (cachedToken && Date.now() < tokenExpiresAt) {
+    return cachedToken;
+  }
+
+  const response = await axios.post(tokenUrl, new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: clientId,
+    client_secret: clientSecret,
+  }), {
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    timeout: 5000,
+  });
+
+  cachedToken = response.data.access_token;
+  // Refresh 60s before actual expiry (tokens last ~30min)
+  tokenExpiresAt = Date.now() + (response.data.expires_in - 60) * 1000;
+  console.log('OpenSky token acquired');
+  return cachedToken;
+}
+
 // OpenSky returns aircraft as arrays. These are the index positions
 // for the fields we care about. Full docs at:
 // https://openskynetwork.github.io/opensky-api/rest.html
@@ -26,20 +59,18 @@ const FIELD = {
 async function getAircraftInBoundingBox({ lamin, lamax, lomin, lomax }) {
   try {
     const params = { lamin, lamax, lomin, lomax };
-    const authConfig = {};
+    const headers = {};
 
-    // OpenSky allows anonymous access but authenticated users
-    // get higher rate limits. Use credentials if provided.
-    if (config.opensky.username && config.opensky.password) {
-      authConfig.auth = {
-        username: config.opensky.username,
-        password: config.opensky.password,
-      };
+    // Use OAuth2 token if client credentials are configured.
+    // Anonymous access still works but has stricter rate limits.
+    const token = await getAccessToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
     }
 
     const response = await axios.get(
       `${config.opensky.baseUrl}/states/all`,
-      { params, ...authConfig }
+      { params, headers, timeout: 10000 }
     );
 
     const states = response.data?.states;
