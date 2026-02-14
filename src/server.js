@@ -12,7 +12,10 @@ app.use(express.json());
 // Redis setup
 // ---------------------------------------------------------------------------
 async function setupRedis() {
-  const client = createClient({ url: config.redis.url });
+  const client = createClient({
+    url: config.redis.url,
+    socket: { reconnectStrategy: false },
+  });
   client.on('error', err => console.warn('Redis error:', err.message));
   client.on('connect', () => console.log('Redis connected'));
 
